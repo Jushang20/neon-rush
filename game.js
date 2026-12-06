@@ -6,13 +6,14 @@
   const primary=$('primary'), pauseButton=$('pause'), soundButton=$('sound');
   const moves=[...document.querySelectorAll('[data-move]')];
   const pips=[...$('health').children], track=$('progress').parentElement;
+  const routeCells=[...document.querySelectorAll('#routes > div')];
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const GOAL=60, LANES=3, JUMP_DURATION=1.02, SLIDE_DURATION=1.02, ROLL_DURATION=.72, ROLL_COOLDOWN=2.15;
   const NOW_WINDOW=.50;
   const districts=[
     {name:'SIGNAL ROW',warning:2.35,gap:1.55,speed:2.4},
-    {name:'ARCADE WARD',warning:1.95,gap:1.24,speed:2.9},
-    {name:'EXIT GATE',warning:1.65,gap:1.02,speed:3.4}
+    {name:'ARCADE WARD',warning:1.85,gap:1.18,speed:2.9},
+    {name:'EXIT GATE',warning:1.45,gap:.98,speed:3.4}
   ];
   const HAZARDS=[
     {type:'low',label:'Low barrier',move:'jump'}, {type:'high',label:'Overhead laser',move:'slide'},
@@ -31,6 +32,7 @@
   let soundOn=load('neonRushSound','on')==='on';
   let state='title',elapsed=0,bonusScore=0,health=3,lane=1,laneDwell=0;
   let attackWait=1.2,attack=null,hazardSerial=0,district=0,roadScroll=0;
+  let dodgeStreak=0,lastDepartedLane=null,lastHitBuilding=false;
   let jumpTime=0,slideTime=0,rollTime=0,rollCooldown=0;
   let hitFlash=0,toastTimer=0,particles=[],lastTime=null,frameId=null;
   let audio=null,master=null;
@@ -61,6 +63,7 @@
       case 'jump':tone(230,720,.15);break;
       case 'slide':tone(330,105,.13,'sawtooth');break;
       case 'roll':tone(380,145,.17,'triangle');tone(190,480,.08,'sine',.08);break;
+      case 'build':tone(105,220,.16,'sawtooth');break;
       case 'lane':tone(180,275,.055,'sine');break;
       case 'lock':tone(340,340,.075,'square');tone(440,440,.075,'square',.1);break;
       case 'now':tone(710,710,.07,'square');break;
@@ -91,6 +94,7 @@
   }
   function resetGame(){
     elapsed=0;bonusScore=0;health=3;lane=1;laneDwell=0;attackWait=1.2;attack=null;hazardSerial=0;
+    dodgeStreak=0;lastDepartedLane=null;lastHitBuilding=false;
     district=0;roadScroll=0;jumpTime=0;slideTime=0;rollTime=0;rollCooldown=0;hitFlash=0;particles=[];
     notify('');unlockAudio();setState('playing');
   }
@@ -99,41 +103,66 @@
     const next=clamp(lane+dir,0,LANES-1);
     if(next===lane)return;
     burst(CityArt.runnerX(lane),'#81f7de',6);
-    lane=next;laneDwell=0;sound('lane');draw();
+    lastDepartedLane=lane;lane=next;laneDwell=0;
+    const site=attack && attack.phase!=='fade' && attack.sites.find(s=>s.lane===lane);
+    if(site && site.activatedAt===null){
+      site.activatedAt=attack.timer;
+      sound('build');notify('TOWER RISING · '+laneNames[lane]+' LANE',.9,true);
+    }else{sound('lane');}
+    draw();
   }
   function performAction(kind){
     if(state!=='playing')return;
-    if(kind==='roll' && rollCooldown>0){notify('ROLL RECHARGING · SWITCH LANES',.65);return;}
+    if(kind==='roll' && rollCooldown>0){notify('ROLL RECHARGING',.65);return;}
     if(jumpTime>0 || slideTime>0 || rollTime>0)return;
     if(kind==='jump')jumpTime=JUMP_DURATION;
     if(kind==='slide')slideTime=SLIDE_DURATION;
     if(kind==='roll'){rollTime=ROLL_DURATION;rollCooldown=ROLL_COOLDOWN;}
     sound(kind);burst(CityArt.runnerX(lane),kind==='slide'?'#ff83ab':'#81f7de',5);draw();
   }
+  function constructionSites(){
+    // Always leave the locked lane available for its matching counter.
+    if(hazardSerial===0)return [];
+    const alternatives=[0,1,2].filter(n=>n!==lane);
+    const lead=alternatives.includes(lastDepartedLane)?lastDepartedLane:alternatives[hazardSerial%2];
+    let count=district>0 || hazardSerial%3===1 ? 1 : 0;
+    if(district===2 && hazardSerial%2===0)count=2;
+    count=Math.min(2,Math.max(count,dodgeStreak));
+    return [lead,...alternatives.filter(n=>n!==lead)].slice(0,count)
+      .map(n=>({lane:n,activatedAt:null}));
+  }
   function beginAttack(){
-    const warning=districts[district].warning;
+    const hazard=HAZARDS[hazardSerial%HAZARDS.length];
+    // A roll spent on the preceding impact gets back before this roll cue.
+    const warning=hazard.move==='roll'
+      ? Math.max(districts[district].warning,rollCooldown+NOW_WINDOW+.04)
+      : districts[district].warning;
     // An unfinished warning must never be cut off by the escape deadline.
     if(GOAL-elapsed<warning+.12){attackWait=GOAL;return;}
-    const hazard=HAZARDS[hazardSerial%HAZARDS.length];hazardSerial++;
-    attack={...hazard,lane,phase:'warning',timer:warning,duration:warning};
+    attack={...hazard,lane,sites:constructionSites(),phase:'warning',timer:warning,duration:warning};
+    hazardSerial++;
     sound('lock');
   }
   function resolveStrike(){
     const changedLane=lane!==attack.lane;
     const correctAction=(attack.move==='jump' && jumpTime>0) ||
       (attack.move==='slide' && slideTime>0) || (attack.move==='roll' && rollTime>0);
-    // Switching lanes commits immediately. Only the locked lane is dangerous.
+    const hitBuilding=attack.sites.some(site=>site.lane===lane && site.activatedAt!==null);
+    // Both the primary hazard and the approaching buildings share this impact.
     // Entering fade first makes one attack incapable of charging a second hit.
     attack.phase='fade';attack.timer=.28;
-    if(changedLane || correctAction){
+    if(!hitBuilding && (changedLane || correctAction)){
+      dodgeStreak=changedLane?dodgeStreak+1:0;
       const bonus=changedLane?25:35;
       bonusScore+=bonus;sound(changedLane?'dodge':'counter');
       notify(changedLane?'CLEAN DODGE  +25':'PERFECT COUNTER  +35');
       burst(CityArt.runnerX(lane),'#83ffd7',12);
     }else{
+      dodgeStreak=0;lastHitBuilding=hitBuilding;
+      if(hitBuilding)bonusScore--;
       health--;hitFlash=.50;burst(CityArt.runnerX(lane),'#ff789b',14);
       if(health===0){finish('gameover');return;}
-      sound('hit');notify('HIT  −1 INTEGRITY',1,true);
+      sound('hit');notify(hitBuilding?'BUILDING HIT  −1 HP / −1 PT':'HIT  −1 INTEGRITY',1,true);
     }
   }
   function finish(next){
@@ -183,7 +212,20 @@
       alert.classList.toggle('now',now);
       setText($('alert-lane'),'LOCKED · '+laneNames[attack.lane]+' LANE');
       setText($('alert-name'),attack.label);
-      setText($('alert-hint'),attack.move.toUpperCase()+(now?' NOW':'')+' / switch · '+(Math.ceil(attack.timer*10)/10).toFixed(1)+'s');
+      const inTower=attack.sites.some(site=>site.lane===lane);
+      let instruction=attack.move.toUpperCase()+(now?' NOW':'');
+      if(attack.sites.length===2)instruction='STAY · '+instruction;
+      if(lane!==attack.lane)instruction=inTower?'LEAVE TOWER LANE':'OPEN · HOLD LANE';
+      setText($('alert-hint'),instruction+' · '+(Math.ceil(attack.timer*10)/10).toFixed(1)+'s');
+      routeCells.forEach((cell,i)=>{
+        const site=attack.sites.find(s=>s.lane===i);
+        let label='OPEN';
+        if(i===attack.lane)label=attack.move.toUpperCase();
+        if(site)label=site.activatedAt===null?'SITE':'TOWER';
+        setText(cell.lastElementChild,label);
+        cell.dataset.kind=site?'site':i===attack.lane?'attack':'open';
+        cell.setAttribute('aria-current',String(i===lane));
+      });
       $('alert-bar').style.transform='scaleX('+Math.max(0,attack.timer/attack.duration)+')';
     }
     for(const button of moves){
@@ -214,7 +256,7 @@
         $('kicker').textContent=({paused:'CITY LINK ON HOLD',victory:'EXIT GATE OPEN',gameover:'CONNECTION LOST'})[next];
         $('brief').textContent=({paused:'The timer and the city are on hold. Resume when you’re ready.',
           victory:'You survived all three districts and escaped the city grid.',
-          gameover:'The city landed three hits. Switch after lock-on or time your counter with the NOW signal.'})[next];
+          gameover:lastHitBuilding?'You hit a building. Read the lane map before switching. If both exits show SITE, stay and counter.':'The city landed three hits. Take an OPEN lane, or time your counter with the NOW signal.'})[next];
         setText($('primary-label'),next==='paused'?'RESUME RUN':'PLAY AGAIN');
         if(end){$('final-score').textContent=digits(totalScore());$('final-time').textContent=elapsed.toFixed(1)+' s';}
         primary.focus({preventScroll:true});

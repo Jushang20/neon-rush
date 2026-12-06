@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#090d19">
   <title>Neon Rush: Where the City Fights Back</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./styles.css">
-  <script src="./city.js" defer></script>
-  <script src="./game.js" defer></script>
+  <link rel="stylesheet" href="./styles.css?v=lockdown">
+  <script src="./city.js?v=lockdown" defer></script>
+  <script src="./game.js?v=lockdown" defer></script>
 </head>
 <body>
 <main class="shell">
@@ -23,12 +23,12 @@
   <section class="cabinet" aria-label="Neon Rush arcade">
     <div class="monitor"><span><i class="lamp"></i><b id="link-status">CITY LINK ONLINE</b></span><span><b id="district">DISTRICT 01</b><i class="slash">/</i><span id="district-name">SIGNAL ROW</span></span></div>
     <div class="screen" id="screen" data-state="title">
-      <canvas id="game" width="960" height="440" tabindex="-1" aria-label="Three-lane city road. Read the attack alert and counter or switch lanes."></canvas>
+      <canvas id="game" width="960" height="440" tabindex="-1" aria-label="Three-lane city road. Read the lane map. Counter the attack or switch into an open lane. Entering a construction site raises a building."></canvas>
       <div class="overlay" id="overlay">
         <div class="overlay-copy">
           <p class="kicker" id="kicker">WHERE THE CITY FIGHTS BACK</p>
           <h1 id="headline"><span class="sr">Neon Rush</span><canvas id="logo" width="246" height="112" aria-hidden="true"></canvas></h1>
-          <p class="brief" id="brief">Survive 60 seconds on the city grid. Switch lanes to evade, or time a counter to score more.</p>
+          <p class="brief" id="brief">Escape the grid in 60 seconds. Take an OPEN lane or time a counter. Enter a marked SITE and the city builds in your path.</p>
           <div class="results" id="results" hidden><div><small>FINAL SCORE</small><strong id="final-score"></strong></div><div><small>SURVIVED</small><strong id="final-time"></strong></div></div>
           <div class="actions"><button type="button" id="primary" class="primary"><span aria-hidden="true">▶</span><b id="primary-label">START RUN</b><kbd>↵</kbd></button>
           <button type="button" id="restart" class="secondary" hidden>Restart run</button></div>
@@ -36,6 +36,9 @@
       </div>
       <div id="alert" class="alert" hidden>
         <small id="alert-lane"></small><strong id="alert-name"></strong><span id="alert-hint"></span>
+        <div class="routes" id="routes" role="group" aria-label="Lane map">
+          <div><i>LEFT</i><b></b></div><div><i>CENTER</i><b></b></div><div><i>RIGHT</i><b></b></div>
+        </div>
         <div class="countdown"><i id="alert-bar"></i></div>
       </div>
       <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
@@ -58,9 +61,10 @@
     </div>
   </section>
   <details class="guide"><summary>Field guide <span>Hazards &amp; scoring</span></summary>
-    <p>The city locks your lane when the warning appears. Switch lanes any time before impact for <b>+25</b>, or stay and press the matching move when the alert says <b>NOW</b> for <b>+35</b>. Survive for <b>+10 per second</b>. Three hits end the run.</p>
+    <p>The city locks your lane when the warning appears. Reach an <b>OPEN</b> lane before impact for <b>+25</b>, or stay and press the matching move when the alert says <b>NOW</b> for <b>+35</b>. Survive for <b>+10 per second</b>. Three hits end the run.</p>
     <div class="hazard-guide"><span><i class="swatch barrier"></i>Low barrier <b>Jump</b></span><span><i class="swatch laser"></i>Overhead laser <b>Slide</b></span><span><i class="swatch debris"></i>Falling debris <b>Roll</b></span><span><i class="swatch surge"></i>Road surge <b>Roll</b></span></div>
-    <p>Roll recharges in 2.15 seconds. Lingering in a lane shortens the gap between attacks. The city escalates at 20 and 40 seconds. Press <b>P / Esc</b> to pause or <b>M</b> for sound. Leaving the game window pauses the run.</p>
+    <p><b>SITE</b> marks a construction trap. Switching into it raises a tower. You can leave before impact. Hitting a tower costs <b>1 health and 1 score point</b>. After two consecutive lane dodges, both exits on the next attack are sites. Use the matching jump, slide or roll in the targeted lane.</p>
+    <p>Roll recharges in 2.15 seconds. Lingering in a lane shortens the gap between attacks. At 20 seconds at least one exit is marked on every attack. At 40 seconds the warnings shorten again and both exits are regularly marked. Press <b>P / Esc</b> to pause or <b>M</b> for sound. Leaving the game window pauses the run.</p>
   </details>
   <footer><span class="footmark" aria-hidden="true">▰▰</span> JUSHANG GORANTLA <i>/</i> PENN STATE · GAME 220</footer>
 </main>

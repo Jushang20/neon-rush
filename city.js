@@ -232,10 +232,44 @@ const CityArt = (() => {
       c.textAlign='center';c.textBaseline='middle';c.fillText('EXIT',240,y-h+2);
     }
   }
+  function construction(c,site,depth,progress,remaining){
+    const side=(site.lane-1)*2/3, amber='#ffcb79';
+    // Show the footprint and its cross from lock-on, even before the runner triggers it.
+    band(c,.08,runnerDepth+.035,side-.29,side+.29,'#eda95621',false);
+    for(let j=0;j<5;j++){
+      const z=.10+j*.105;
+      for(const edge of [-.29,.29])band(c,z,z+.055,side+edge-.008,side+edge+.008,amber,false);
+    }
+    const gx=laneCenter(site.lane,runnerDepth);
+    line(c,gx-10,GROUND+3,gx+10,GROUND+8,amber,2);
+    line(c,gx+10,GROUND+3,gx-10,GROUND+8,amber,2);
+    c.save();c.translate(laneCenter(site.lane,depth),groundY(depth));
+    const scale=.22+.78*progress;c.scale(scale,scale);
+    if(site.activatedAt===null){
+      polygon(c,[[-22,0],[17,0],[23,-4],[-16,-4]],'#ffcf7c');
+      line(c,-19,-3,-19,-12,amber,2);line(c,18,-3,18,-12,amber,2);
+      for(let x=-17;x<16;x+=9)line(c,x,-3,x+4,0,'#443549',2);
+    }else{
+      const rise=Math.min(1,.45+(site.activatedAt-remaining)*3.2);
+      c.scale(1,rise);
+      rect(c,-21,-47,34,47,'#3e364e');
+      polygon(c,[[13,-47],[21,-52],[21,-5],[13,0]],'#25283d');
+      polygon(c,[[-21,-47],[-13,-52],[21,-52],[13,-47]],'#aa8391');
+      rect(c,-21,-47,2,45,amber);rect(c,-12,-51,13,4,'#725f72');
+      rect(c,-9,-55,2,4,'#ce9291');
+      for(let y=-40;y<-14;y+=8){
+        for(let x=-16;x<10;x+=8)rect(c,x,y,4,3,(x+y)%3?'#ffc68a':'#9d8ca9');
+      }
+      rect(c,-19,-13,31,11,'#f2b86d');
+      for(let x=-16;x<8;x+=9)line(c,x,-11,x+5,-4,'#4d3745',3);
+    }
+    c.restore();
+  }
   function attack(c,a) {
     if(!a || a.phase==='fade')return;
     const t=Math.max(0,Math.min(1,1-a.timer/a.duration));
     const laneSide=(a.lane-1)*2/3, z=runnerDepth*(.09+.91*t*t);
+    for(const site of a.sites)construction(c,site,z,t,a.timer);
     const pulse=a.timer<=.5?'#ffd481':'#ff6ca4';
     band(c,.07,runnerDepth+.035,laneSide-.30,laneSide+.30,'#ff518c22',false);
     for(const s of [-.30,.30]) band(c,.07,runnerDepth+.035,laneSide+s-.005,laneSide+s+.005,pulse,false);

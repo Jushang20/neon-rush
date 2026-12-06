@@ -2,7 +2,7 @@
 
 [Play Neon Rush](https://jushang20.github.io/neon-rush/) · [GAME 220 reflection and credits](./REFLECTION.md)
 
-Escape through three districts in 60 seconds with at least one integrity point. City Retaliation locks onto your current lane. Move away for 25 points, or time the matching counter in that lane for 35. Each second survived adds 10 points. Three hits end the run.
+Escape through three districts in 60 seconds with at least one integrity point. City Retaliation locks onto your current lane. Reach an open lane for 25 points, or time the matching counter in that lane for 35. Entering a marked construction site raises a building. If it reaches you, you lose one integrity point and one score point. Each second survived adds 10 points. Three hits end the run.
 
 ## Controls
 
@@ -33,20 +33,20 @@ The prototype at commit `8db4cbc` contained the complete game in `index.html`. I
 
 ### How a hit works
 
-1. `beginAttack()` copies the current lane into the attack. The city can shorten the wait before its next lock if the runner stays in one lane. Once issued, a warning keeps its full duration and its original lane.
+1. `beginAttack()` copies the current lane into the attack. The city can shorten the wait before its next lock if the runner stays in one lane. Once issued, a warning keeps its full duration and its original lane. The lane map shows the counter, open exits and construction sites for this attack.
 2. The obstacle moves down the same perspective projection as the lane markers. In the last half-second the prompt changes to **NOW** and a distinct tone plays. Each action lasts long enough to cover that window.
-3. At impact `resolveStrike()` checks the committed lane and active action once. A different lane earns a dodge. Staying in the marked lane with its matching move earns a counter. A wrong move costs one health. An accepted lane input changes the logical and displayed lane immediately.
+3. At impact `resolveStrike()` checks the committed lane and active action once. An open lane earns a dodge. Switching into a marked site raises a building there. You can cross or leave that lane before impact. Occupying it at impact costs one integrity point and one score point, including if a jump, slide or roll is active. Staying in the marked lane with its matching move earns a counter. A wrong move in the locked lane costs one health. An accepted lane input changes the logical and displayed lane immediately.
 4. A resolved attack fades before the city can lock again. One attack cannot remove multiple health points. The final stretch starts only attacks that can reach the player before escape.
 
 ### Progression and presentation
 
-| Active time | District | Warning | Base wait after fade |
-| --- | --- | --- | --- |
-| 0–20 seconds | Signal Row | 2.35 s | 1.55 s |
-| 20–40 seconds | Arcade Ward | 1.95 s | 1.24 s |
-| 40–60 seconds | Exit Gate | 1.65 s | 1.02 s |
+| Active time | District | Base warning | Base wait after fade | Construction pressure |
+| --- | --- | --- | --- | --- |
+| 0–20 seconds | Signal Row | 2.35 s | 1.55 s | First attack has two open exits. Some later locks mark a site. |
+| 20–40 seconds | Arcade Ward | 1.85 s | 1.18 s | Every new attack marks at least one site. |
+| 40–60 seconds | Exit Gate | 1.45 s | 0.98 s | Every other attack marks both alternate lanes. |
 
-A district change affects future warnings. A lock already in progress keeps the duration it started with. The mint gate comes into view during the final district. Pink marks the dangerous lane, amber marks the counter window, and text identifies the hazard and names the action. The soundtrack consists of short locally synthesized cues. No asset downloads or build tools are required.
+After one successful lane dodge, the city marks at least one alternative on the next lock. After two in a row it marks both, and the runner must counter to avoid damage. A counter or hit resets this streak. A roll warning can extend enough for a previous roll to recharge before the NOW cue. A district change affects future warnings. A lock already in progress keeps the duration it started with. The mint gate comes into view during the final district. Pink marks the dangerous lane, amber marks the counter window, and text identifies the hazard and names the action. The soundtrack consists of short locally synthesized cues. No asset downloads or build tools are required.
 
 ### Local play and publishing
 
@@ -57,10 +57,11 @@ Open `index.html` directly, or run `python -m http.server 8000` in the project f
 | Feature | Check |
 | --- | --- |
 | Target lock | Wait for a center-lane lock, move right and watch the marker stay in the center. Stay right through impact for +25. Return before impact without a counter to take one hit. |
+| Buildings and adaptive locks | Dodge twice in a row. On the third warning, enter a SITE to raise a TOWER. Stay until impact for one health and one score point of damage. On a fresh run, leave the tower lane and return to counter before impact to earn 35 instead. |
 | Barrier and laser | Stay in the marked lane. Press jump at NOW for the low barrier and slide at NOW for the laser. Each successful counter adds 35. |
 | Debris and surge | Roll at NOW on each. Try rolling twice immediately and watch the recharge indicator. A lane change remains available during cooldown. |
 | Loss and restart | Stay in the marked lane without countering. Three hits show Game Over, score and survival time. Wait, then restart and check health and the timer. |
-| Victory | Dodge or counter through 60 seconds. Victory shows the final score and 60.0 seconds. Wait and check the score stays fixed. Play again. |
+| Victory | Counter through 60 seconds, using open lanes when available. Victory shows the final score and 60.0 seconds. Wait and check the score stays fixed. Play again. |
 | Pause and focus | Pause during a warning, wait several seconds, and resume. The warning resumes at the same point. Switching away also pauses. |
 | Sound and storage | Toggle sound, finish a run, and refresh. Check the saved preference and best score. |
 | First-time playtest | Have a new player describe the marked lane and counter during their first run. Record where the first avoidable hit happens before adjusting the district timings. |
